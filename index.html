@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Гра - Повний функціонал</title>
+    <link rel="icon" href="data:,">
+    <style>
+        body { margin: 0; overflow: hidden; font-family: sans-serif; user-select: none; touch-action: none; background: #000; }
+        
+        #auth-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 15, 0.98); color: white;
+            display: flex; justify-content: center; align-items: center; z-index: 500;
+        }
+        .auth-card {
+            background: #222; padding: 30px; border-radius: 12px;
+            display: flex; flex-direction: column; gap: 15px; width: 320px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        #lobby {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 15, 20, 0.95); color: white;
+            display: none; gap: 20px; justify-content: center; align-items: center;
+            z-index: 200; flex-wrap: wrap; padding: 10px; box-sizing: border-box; overflow-y: auto;
+        }
+        .card {
+            background: #222; padding: 20px; border-radius: 10px;
+            display: flex; flex-direction: column; gap: 15px; width: 300px;
+        }
+        .room-list, .friends-list {
+            max-height: 140px; overflow-y: auto; background: #111;
+            border-radius: 5px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+        }
+        .room-item, .friend-item {
+            background: #333; padding: 10px; border-radius: 5px;
+            display: flex; justify-content: space-between; align-items: center; font-size: 14px;
+        }
+        input, select, button { padding: 10px; border-radius: 5px; border: none; font-size: 16px; }
+        button { background: #28a745; color: white; cursor: pointer; font-weight: bold; }
+        button:hover { background: #218838; }
+        .btn-secondary { background: #007bff; }
+        .btn-secondary:hover { background: #0056b3; }
+        .btn-danger { background: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+
+        #ui {
+            position: absolute; top: 10px; left: 10px; color: white;
+            background: rgba(0,0,0,0.6); padding: 10px 15px; border-radius: 8px;
+            pointer-events: none; z-index: 10; display: none;
+        }
+
+        #top-buttons {
+            position: absolute; top: 10px; right: 10px; z-index: 100;
+            display: none; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+        }
+        .ui-btn {
+            background: rgba(0,0,0,0.7); color: white; border: 1px solid #555;
+            padding: 8px 15px; border-radius: 8px; cursor: pointer; font-weight: bold;
+        }
+        .ui-btn.active { background: #28a745; }
+
+        #btn-settings-toggle {
+            background: rgba(0,0,0,0.7); border: 1px solid #555;
+            width: 42px; height: 42px; border-radius: 8px; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; padding: 0;
+        }
+        #btn-settings-toggle img { width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
+
+        #chat-container {
+            position: absolute; bottom: 20px; left: 20px; width: 320px;
+            background: rgba(0, 0, 0, 0.85); border-radius: 8px; padding: 10px;
+            display: none; flex-direction: column; gap: 8px; z-index: 100;
+            border: 1px solid #444;
+        }
+        #chat-header {
+            display: flex; justify-content: space-between; align-items: center;
+            color: white; font-weight: bold; font-size: 14px; border-bottom: 1px solid #444; padding-bottom: 5px;
+        }
+        #chat-close-btn { background: none; border: none; color: #aaa; font-size: 16px; cursor: pointer; padding: 0; }
+        #chat-close-btn:hover { color: white; }
+        #chat-messages {
+            height: 140px; overflow-y: auto; color: white; font-size: 13px;
+            display: flex; flex-direction: column; gap: 5px; word-break: break-word;
+        }
+        #chat-input-box { display: flex; gap: 5px; }
+        #chat-input { flex: 1; padding: 6px; font-size: 14px; }
+        #chat-send { padding: 6px 12px; font-size: 14px; }
+
+        #settings-menu {
+            display: none; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); background: rgba(20, 20, 25, 0.95);
+            color: white; padding: 25px; border-radius: 12px; z-index: 300;
+            width: 320px; box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+        .setting-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 15px; }
+        .setting-group label { font-size: 14px; color: #ccc; }
+        .setting-group input[type="range"] { width: 100%; cursor: pointer; }
+        .checkbox-group { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #ccc; margin-bottom: 15px; cursor: pointer; }
+
+        #touch-controls {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 50;
+        }
+        #joystick-zone {
+            position: absolute; bottom: 30px; left: 30px; width: 130px; height: 130px;
+            background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255,255,255,0.25);
+            border-radius: 50%; pointer-events: auto;
+        }
+        #joystick-stick {
+            position: absolute; top: 40px; left: 40px; width: 50px; height: 50px;
+            background: rgba(255, 255, 255, 0.5); border-radius: 50%; pointer-events: none;
+        }
+        #btn-jump-touch {
+            position: absolute; bottom: 40px; right: 30px; width: 75px; height: 75px;
+            background: rgba(40, 167, 69, 0.8); color: white; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 15px; pointer-events: auto;
+            border: 2px solid rgba(255,255,255,0.4);
+        }
+        #btn-attack-touch {
+            position: absolute; bottom: 130px; right: 30px; width: 75px; height: 75px;
+            background: rgba(220, 53, 69, 0.8); color: white; border-radius: 50%;
+            display: none; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 14px; pointer-events: auto;
+            border: 2px solid rgba(255,255,255,0.4);
+        }
+        #btn-view-touch {
+            position: absolute; top: 80px; right: 10px; width: 60px; height: 60px;
+            background: rgba(0, 123, 255, 0.8); color: white; border-radius: 50%;
+            display: none; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 12px; pointer-events: auto;
+            border: 2px solid rgba(255,255,255,0.4); z-index: 100;
+        }
+        #touch-look-zone {
+            position: absolute; top: 0; right: 0; width: 50%; height: 100%; pointer-events: auto;
+        }
+        #death-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(150, 0, 0, 0.7); color: white; display: none;
+            justify-content: center; align-items: center; flex-direction: column;
+            z-index: 400; font-size: 28px; font-weight: bold;
+        }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+    <!-- ЕКРАН АВТОРИЗАЦІЇ -->
+    <div id="auth-screen">
+        <div class="auth-card">
+            <h3>Авторизація</h3>
+            <input type="text" id="auth-username" placeholder="Унікальний нікнейм">
+            <input type="password" id="auth-password" placeholder="Пароль">
+            <button id="btn-login">Увійти / Зареєструватись</button>
+            <button id="btn-guest" class="btn-secondary">Грати як Гість</button>
+            <p id="auth-error" style="color: #ff4444; font-size: 14px; margin: 0; display: none;"></p>
+        </div>
+    </div>
+
+    <!-- ЛОБІ -->
+    <div id="lobby">
+        <div class="card">
+            <h3>Створити / Увійти в кімнату</h3>
+            <p style="margin:0; font-size:14px; color:#aaa;">Гравець: <b id="current-user-display" style="color:#fff;">-</b></p>
+            <input type="text" id="room-id" placeholder="Назва кімнати">
+            <select id="map-select">
+                <option value="map1">Карта 1</option>
+                <option value="map2">Карта 2</option>
+                <option value="map3">Карта 3</option>
+            </select>
+            <select id="mode-select">
+                <option value="normal">Режим: Звичайний</option>
+                <option value="construction">Режим: Construction</option>
+                <option value="pvp">Режим: PVP</option>
+            </select>
+            <button id="btn-create">Увійти в кімнату</button>
+        </div>
+
+        <div class="card">
+            <h3>Активні кімнати</h3>
+            <div class="room-list" id="rooms-container">
+                <span style="color:#aaa;">Завантаження кімнат...</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Друзі в сіті</h3>
+            <div style="display: flex; gap: 5px;">
+                <input type="text" id="friend-input" placeholder="Нік друга" style="font-size:14px; padding:6px;">
+                <button id="btn-add-friend" style="padding: 6px 10px; font-size:14px;">Додати</button>
+            </div>
+            <div class="friends-list" id="friends-container">
+                <span style="color:#aaa;">Немає друзів</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="ui">
+        <h2>3D Гра</h2>
+        <p>Кімната: <b id="room-display">-</b></p>
+        <p>Режим: <b id="mode-display">-</b></p>
+        <p id="hp-display" style="display:none; color: #ff4444; font-size: 18px;">HP: <b id="hp-val">100</b></p>
+    </div>
+
+    <div id="top-buttons">
+        <button id="btn-spawn-part" class="ui-btn" style="display:none;">🧱 Парт</button>
+        <button id="btn-toggle-weapon" class="ui-btn" style="display:none;">🏏 Дубинка</button>
+        <button id="btn-toggle-view" class="ui-btn">👁 Вид</button>
+        <button id="btn-chat-toggle" class="ui-btn">💬 Чат</button>
+        <button id="btn-voice" class="ui-btn">🎤 Войс: ВСІ</button>
+        <button id="btn-leave-server" class="ui-btn btn-danger">🚪 Вийти з сервера</button>
+        <button id="btn-settings-toggle" title="Меню">
+            <img src="q/menu.png" alt="Меню" onerror="this.style.display='none'; this.parentNode.innerText='⚙';">
+        </button>
+    </div>
+
+    <div id="death-screen">
+        <div>ВИ ЗАГИНУЛИ</div>
+        <p style="font-size: 16px; margin-top: 10px;">Відродження через <span id="respawn-timer">5</span> сек...</p>
+    </div>
+
+    <div id="chat-container">
+        <div id="chat-header">
+            <span>Чат гри</span>
+            <button id="chat-close-btn">✕</button>
+        </div>
+        <div id="chat-messages"></div>
+        <div id="chat-input-box">
+            <input type="text" id="chat-input" placeholder="Повідомлення..." maxlength="100">
+            <button id="chat-send">></button>
+        </div>
+    </div>
+
+    <!-- МЕНЮ НАЛАШТУВАНЬ -->
+    <div id="settings-menu">
+        <h3 style="margin-top:0;">Налаштування</h3>
+        <div class="setting-group">
+            <label for="sens-mouse">Чутливість миші: <span id="sens-mouse-val">1.0</span></label>
+            <input type="range" id="sens-mouse" min="0.1" max="3.0" step="0.1" value="1.0">
+        </div>
+        <div class="setting-group">
+            <label for="sens-touch">Чутливість сенсора: <span id="sens-touch-val">1.0</span></label>
+            <input type="range" id="sens-touch" min="0.1" max="3.0" step="0.1" value="1.0">
+        </div>
+        <label class="checkbox-group">
+            <input type="checkbox" id="invert-strafe" style="width: 20px; height: 20px;">
+            Інвертувати стрейфи (A/D)
+        </label>
+        <label class="checkbox-group">
+            <input type="checkbox" id="invert-joystick" style="width: 20px; height: 20px;">
+            Інвертувати джойстик
+        </label>
+        <div class="setting-group">
+            <label for="camera-mode-select">Режим камери миші:</label>
+            <select id="camera-mode-select" style="padding: 8px; border-radius: 5px; background: #333; color: white; border: none;">
+                <option value="arrows">Стрілки (Клавіатура)</option>
+                <option value="hold">Тільки при затиснутій ПКМ</option>
+            </select>
+        </div>
+        <button id="btn-logout" class="btn-danger" style="width:100%; margin-top: 5px; margin-bottom: 5px;">Вийти з акаунта</button>
+        <button id="close-settings" style="width:100%; margin-top: 5px;">Закрити</button>
+    </div>
+
+    <div id="touch-controls">
+        <div id="joystick-zone"><div id="joystick-stick"></div></div>
+        <div id="touch-look-zone"></div>
+        <div id="btn-jump-touch">Стрибок</div>
+        <div id="btn-attack-touch">Удар</div>
+        <div id="btn-view-touch">👁 Вид</div>
+    </div>
+
+    <div id="audio-container" style="display:none;"></div>
+
+    <script>
+        const badWords = ["бля", "сука", "нахуй", "підор", "хуй", "єбать", "похер", "лх", "блять"];
+        function censorText(text) {
+            let lower = text.toLowerCase();
+            badWords.forEach(word => {
+                let regex = new RegExp(word, 'gi');
+                text = text.replace(regex, '***');
+            });
+            return text;
+        }
+
+        const firebaseConfig = { databaseURL: "https://dgameartem-default-rtdb.firebaseio.com/" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let playerNickname = "";
+        let isGuest = true;
+        let friendsList = [];
+        let friendsData = {};
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUser = localStorage.getItem('game_username');
+            const savedIsGuest = localStorage.getItem('game_is_guest');
+            if (savedUser) {
+                playerNickname = savedUser;
+                isGuest = (savedIsGuest === 'true');
+                enterLobby();
+            }
+        });
+
+        document.getElementById('btn-guest').addEventListener('click', () => {
+            playerNickname = "Гість_" + Math.floor(Math.random() * 1000);
+            isGuest = true;
+            localStorage.setItem('game_username', playerNickname);
+            localStorage.setItem('game_is_guest', 'true');
+            enterLobby();
+        });
+
+        document.getElementById('btn-login').addEventListener('click', () => {
+            const user = document.getElementById('auth-username').value.trim();
+            const pass = document.getElementById('auth-password').value.trim();
+            const errEl = document.getElementById('auth-error');
+
+            if (!user || !pass) {
+                errEl.style.display = 'block';
+                errEl.innerText = "Введіть логін і пароль!";
+                return;
+            }
+
+            db.ref('users/' + user).once('value', (snap) => {
+                if (snap.exists()) {
+                    if (snap.val().password === pass) {
+                        playerNickname = user;
+                        isGuest = false;
+                        localStorage.setItem('game_username', playerNickname);
+                        localStorage.setItem('game_is_guest', 'false');
+                        enterLobby();
+                    } else {
+                        errEl.style.display = 'block';
+                        errEl.innerText = "Неправильний пароль!";
+                    }
+                } else {
+                    db.ref('users/' + user).set({ password: pass, online: true });
+                    playerNickname = user;
+                    isGuest = false;
+                    localStorage.setItem('game_username', playerNickname);
+                    localStorage.setItem('game_is_guest', 'false');
+                    enterLobby();
+                }
+            });
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            if (!isGuest) db.ref('users/' + playerNickname + '/online').set(false);
+            localStorage.removeItem('game_username');
+            localStorage.removeItem('game_is_guest');
+            location.reload();
+        });
+
+        function enterLobby() {
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('lobby').style.display = 'flex';
+            document.getElementById('current-user-display').innerText = playerNickname;
+            
+            if (!isGuest) {
+                db.ref('users/' + playerNickname + '/online').set(true);
+                db.ref('users/' + playerNickname + '/online').onDisconnect().set(false);
+            }
+            loadRoomsAndFriends();
+        }
+
+        document.getElementById('btn-add-friend').addEventListener('click', () => {
+            const friendName = document.getElementById('friend-input').value.trim();
+            if (friendName && friendName !== playerNickname && !isGuest) {
+                db.ref('users/' + friendName).once('value', (snap) => {
+                    if (snap.exists()) {
+                        db.ref('users/' + playerNickname + '/friends/' + friendName).set(true);
+                        db.ref('users/' + friendName + '/systemNotices').push({
+                            text: `📥 Користувач ${playerNickname} додав вас у друзі або кинув запит!`,
+                            time: Date.now()
+                        });
+                        document.getElementById('friend-input').value = '';
+                        alert("Запит/друга додано!");
+                    } else {
+                        alert("Такого користувача не існує!");
+                    }
+                });
+            } else if (isGuest) {
+                alert("Гості не можуть мати друзів. Зареєструйтесь!");
+            }
+        });
+
+        function loadRoomsAndFriends() {
+            if (!isGuest) {
+                db.ref('users/' + playerNickname + '/friends').on('value', (snap) => {
+                    if (snap.exists()) {
+                        friendsList = Object.keys(snap.val());
+                        renderFriends();
+                    }
+                });
+
+                db.ref('users/' + playerNickname + '/systemNotices').limitToLast(5).on('child_added', (snap) => {
+                    const notice = snap.val();
+                    console.log("[SYSTEM [Artem pro prot]]:", notice.text);
+                });
+            }
+
+            const roomsContainer = document.getElementById('rooms-container');
+            db.ref('rooms').on('value', (snapshot) => {
+                roomsContainer.innerHTML = '';
+                const rooms = snapshot.val();
+                if (!rooms) {
+                    roomsContainer.innerHTML = '<span style="color:#aaa;">Немає активних кімнат</span>';
+                    return;
+                }
+                Object.keys(rooms).forEach((rId) => {
+                    const roomData = rooms[rId];
+                    const playerCount = roomData.players ? Object.keys(roomData.players).length : 0;
+                    
+                    const item = document.createElement('div');
+                    item.className = 'room-item';
+                    item.innerHTML = `
+                        <div><b>${rId}</b><br><small style="color:#aaa;">Гравців: ${playerCount} | ${roomData.mode || 'normal'}</small></div>
+                        <button onclick="joinRoom('${rId}', '${roomData.map || 'map1'}', '${roomData.mode || 'normal'}')">Увійти</button>
+                    `;
+                    roomsContainer.appendChild(item);
+                });
+            });
+
+            db.ref('users').on('value', (snapshot) => {
+                const users = snapshot.val();
+                friendsData = {};
+                if (users) {
+                    friendsList.forEach(f => {
+                        if (users[f]) {
+                            friendsData[f] = {
+                                online: users[f].online || false,
+                                currentRoom: users[f].currentRoom || null
+                            };
+                        }
+                    });
+                }
+                renderFriends();
+            });
+        }
+
+        function renderFriends() {
+            const container = document.getElementById('friends-container');
+            container.innerHTML = '';
+            if (friendsList.length === 0) {
+                container.innerHTML = '<span style="color:#aaa;">Немає друзів</span>';
+                return;
+            }
+            friendsList.forEach(f => {
+                const fData = friendsData[f] || { online: false, currentRoom: null };
+                const item = document.createElement('div');
+                item.className = 'friend-item';
+                
+                let actionBtn = `<span style="color:red; font-size:12px;">Не в сіті</span>`;
+                if (fData.online) {
+                    if (fData.currentRoom) {
+                        actionBtn = `<button style="padding:4px 8px; font-size:12px;" onclick="joinRoom('${fData.currentRoom}', 'map1', 'normal')">Долучитись</button>`;
+                    } else {
+                        actionBtn = `<span style="color:lightgreen; font-size:12px;">В лобі</span>`;
+                    }
+                }
+
+                item.innerHTML = `<div><b>${f}</b><br>${actionBtn}</div>`;
+                container.appendChild(item);
+            });
+        }
+
+        // --- ЗБЕРЕЖЕННЯ НАЛАШТУВАНЬ ЧЕРЕЗ LOCALSTORAGE ---
+        let mouseSens = parseFloat(localStorage.getItem('game_mouse_sens')) || 1.0;
+        let touchSens = parseFloat(localStorage.getItem('game_touch_sens')) || 1.0;
+        let cameraControlMode = localStorage.getItem('game_camera_mode') || "arrows";
+        let invertStrafe = localStorage.getItem('game_invert_strafe') === 'true';
+        let invertJoystick = localStorage.getItem('game_invert_joystick') === 'true';
+
+        // Ініціалізація значень у елементах управління налаштуваннями
+        const inputSensMouse = document.getElementById('sens-mouse');
+        const inputSensTouch = document.getElementById('sens-touch');
+        const checkInvertStrafe = document.getElementById('invert-strafe');
+        const checkInvertJoystick = document.getElementById('invert-joystick');
+        const selectCameraMode = document.getElementById('camera-mode-select');
+
+        inputSensMouse.value = mouseSens;
+        document.getElementById('sens-mouse-val').innerText = mouseSens.toFixed(1);
+
+        inputSensTouch.value = touchSens;
+        document.getElementById('sens-touch-val').innerText = touchSens.toFixed(1);
+
+        checkInvertStrafe.checked = invertStrafe;
+        checkInvertJoystick.checked = invertJoystick;
+        selectCameraMode.value = cameraControlMode;
+
+        // Події збереження при зміні
+        inputSensMouse.addEventListener('input', (e) => {
+            mouseSens = parseFloat(e.target.value);
+            document.getElementById('sens-mouse-val').innerText = mouseSens.toFixed(1);
+            localStorage.setItem('game_mouse_sens', mouseSens);
+        });
+
+        inputSensTouch.addEventListener('input', (e) => {
+            touchSens = parseFloat(e.target.value);
+            document.getElementById('sens-touch-val').innerText = touchSens.toFixed(1);
+            localStorage.setItem('game_touch_sens', touchSens);
+        });
+
+        checkInvertStrafe.addEventListener('change', (e) => {
+            invertStrafe = e.target.checked;
+            localStorage.setItem('game_invert_strafe', invertStrafe);
+        });
+
+        checkInvertJoystick.addEventListener('change', (e) => {
+            invertJoystick = e.target.checked;
+            localStorage.setItem('game_invert_joystick', invertJoystick);
+        });
+
+        selectCameraMode.addEventListener('change', (e) => {
+            cameraControlMode = e.target.value;
+            localStorage.setItem('game_camera_mode', cameraControlMode);
+        });
+        // ------------------------------------------------
+
+        let isPaused = false;
+        const settingsMenu = document.getElementById('settings-menu');
+        function toggleSettings() {
+            isPaused = !isPaused;
+            settingsMenu.style.display = isPaused ? 'block' : 'none';
+        }
+        document.getElementById('btn-settings-toggle').addEventListener('click', toggleSettings);
+        document.getElementById('close-settings').addEventListener('click', toggleSettings);
+
+        const chatContainer = document.getElementById('chat-container');
+        const btnChatToggle = document.getElementById('btn-chat-toggle');
+        const chatCloseBtn = document.getElementById('chat-close-btn');
+
+        function toggleChat() {
+            if (chatContainer.style.display === 'none' || chatContainer.style.display === '') {
+                chatContainer.style.display = 'flex';
+                btnChatToggle.classList.add('active');
+            } else {
+                chatContainer.style.display = 'none';
+                btnChatToggle.classList.remove('active');
+            }
+        }
+        btnChatToggle.addEventListener('click', toggleChat);
+        chatCloseBtn.addEventListener('click', () => {
+            chatContainer.style.display = 'none';
+            btnChatToggle.classList.remove('active');
+        });
+
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || ('ontouchstart' in window);
+
+        const playerId = 'player_' + Math.random().toString(36).substr(2, 9);
+        let currentRoomId = null, playerRef = null, roomRef = null;
+        let currentMode = "normal";
+        const otherPlayers = {};
+        const spawnedParts = {};
+
+        let playerHP = 100;
+        let isDead = false;
+        let isFirstPerson = false;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(10, 25, 10);
+        scene.add(dirLight);
+
+        const loader = new THREE.GLTFLoader();
+        const mapMeshes = [];
+
+        let velocityY = 0, gravity = -0.015, jumpStrength = 0.35, isGrounded = false;
+
+        const player = new THREE.Group();
+        player.position.set(0, 4, 0);
+        scene.add(player);
+
+        function loadModelIntoContainer(path, parentGroup, callback) {
+            loader.load(path, (gltf) => {
+                parentGroup.add(gltf.scene);
+                if (callback) callback(gltf.scene);
+            }, undefined, () => {
+                const fallback = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.8, 0.8), new THREE.MeshStandardMaterial({ color: 0xcc0000 }));
+                fallback.position.y = 0.9;
+                parentGroup.add(fallback);
+                if (callback) callback(fallback);
+            });
+        }
+
+        const playerModels = {};
+        const modelKeys = ['main', 'weapon', 'walk1', 'walk2', 'walkGun1', 'walkGun2'];
+        const modelPaths = {
+            main: 'd2/player.glb',
+            weapon: 'r1/weapon.glb',
+            walk1: 'anim/walking/player1.glb',
+            walk2: 'anim/walking/player2.glb',
+            walkGun1: 'anim/walkingun/player1.glb',
+            walkGun2: 'anim/walkingun/player2.glb'
+        };
+
+        modelKeys.forEach(key => {
+            const group = new THREE.Group();
+            group.visible = false;
+            player.add(group);
+            playerModels[key] = group;
+            loadModelIntoContainer(modelPaths[key], group);
+        });
+
+        let activeModelKey = 'main';
+        let isMoving = false;
+        let walkFrame = 0;
+        let lastWalkToggleTime = 0;
+        let hasWeaponEquipped = false;
+
+        function setPlayerActiveModel(key) {
+            activeModelKey = key;
+            modelKeys.forEach(k => {
+                if (playerModels[k]) {
+                    playerModels[k].visible = (!isFirstPerson && k === key && !isDead);
+                }
+            });
+        }
+
+        function createOtherPlayerContainer() {
+            const container = new THREE.Group();
+            container.userData = { models: {}, activeKey: 'main' };
+            modelKeys.forEach(key => {
+                const subGroup = new THREE.Group();
+                subGroup.visible = (key === 'main');
+                container.add(subGroup);
+                container.userData.models[key] = subGroup;
+                loadModelIntoContainer(modelPaths[key], subGroup);
+            });
+            return container;
+        }
+
+        function setOtherPlayerAnim(container, key) {
+            if (!container || !container.userData) return;
+            const models = container.userData.models;
+            Object.keys(models).forEach(k => {
+                models[k].visible = (k === key && container.visible);
+            });
+            container.userData.activeKey = key;
+        }
+
+        function loadMap(mapName) {
+            loader.load(`d3/${mapName}/${mapName}.glb`, (gltf) => {
+                scene.add(gltf.scene);
+                gltf.scene.traverse((child) => { if (child.isMesh) mapMeshes.push(child); });
+            }, undefined, () => {
+                const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x3a5f0b }));
+                ground.rotation.x = -Math.PI / 2;
+                scene.add(ground);
+                mapMeshes.push(ground);
+            });
+        }
+
+        const raycaster = new THREE.Raycaster();
+        function checkWallCollision(pos, moveVec) {
+            if (mapMeshes.length === 0 || moveVec.lengthSq() === 0) return false;
+            const dir = moveVec.clone().normalize();
+            for (let h of [0.3, 1.2]) {
+                raycaster.set(new THREE.Vector3(pos.x, pos.y + h, pos.z), dir);
+                raycaster.far = 0.5;
+                if (raycaster.intersectObjects(mapMeshes, true).length > 0) return true;
+            }
+            return false;
+        }
+
+        function checkGround() {
+            if (mapMeshes.length === 0) return;
+            raycaster.set(new THREE.Vector3(player.position.x, player.position.y + 0.5, player.position.z), new THREE.Vector3(0, -1, 0));
+            raycaster.far = 0.6;
+            const hits = raycaster.intersectObjects(mapMeshes, true);
+            if (hits.length > 0 && velocityY <= 0) {
+                player.position.y = hits[0].point.y;
+                velocityY = 0;
+                isGrounded = true;
+            } else {
+                isGrounded = false;
+            }
+        }
+
+        function spawnPartInWorld(id, x, y, z) {
+            if (spawnedParts[id]) return;
+            loader.load('r2/part.glb', (gltf) => {
+                const p = gltf.scene;
+                p.position.set(x, y, z);
+                scene.add(p);
+                mapMeshes.push(p);
+                spawnedParts[id] = p;
+            }, undefined, () => {
+                const p = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x888888 }));
+                p.position.set(x, y, z);
+                scene.add(p);
+                mapMeshes.push(p);
+                spawnedParts[id] = p;
+            });
+        }
+
+        document.getElementById('btn-spawn-part').addEventListener('click', () => {
+            if (!roomRef) return;
+            const frontVec = new THREE.Vector3(0, 0, -2).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
+            const partX = Number((player.position.x + frontVec.x).toFixed(2));
+            const partY = Number((player.position.y + 0.5).toFixed(2));
+            const partZ = Number((player.position.z + frontVec.z).toFixed(2));
+            roomRef.child('parts').push().set({ x: partX, y: partY, z: partZ });
+            roomRef.child('saved').set(true);
+        });
+
+        const btnToggleWeapon = document.getElementById('btn-toggle-weapon');
+        btnToggleWeapon.addEventListener('click', () => {
+            if (isDead) return;
+            hasWeaponEquipped = !hasWeaponEquipped;
+            btnToggleWeapon.classList.toggle('active', hasWeaponEquipped);
+            btnToggleWeapon.innerText = hasWeaponEquipped ? "🏏 Сховати" : "🏏 Дубинка";
+            setPlayerActiveModel(hasWeaponEquipped ? 'weapon' : 'main');
+        });
+
+        function toggleViewMode() {
+            isFirstPerson = !isFirstPerson;
+            const viewBtn = document.getElementById('btn-toggle-view');
+            const viewTouchBtn = document.getElementById('btn-view-touch');
+            viewBtn.innerText = isFirstPerson ? "👁 1-є" : "👁 3-є";
+            viewBtn.classList.toggle('active', isFirstPerson);
+            viewTouchBtn.classList.toggle('active', isFirstPerson);
+            setPlayerActiveModel(activeModelKey);
+        }
+        document.getElementById('btn-toggle-view').addEventListener('click', toggleViewMode);
+        document.getElementById('btn-view-touch').addEventListener('click', toggleViewMode);
+
+        function attackWithWeapon() {
+            if (isDead || !hasWeaponEquipped || currentMode !== 'pvp') return;
+            Object.keys(otherPlayers).forEach(pId => {
+                const otherMesh = otherPlayers[pId];
+                if (otherMesh && otherMesh.visible) {
+                    const dist = player.position.distanceTo(otherMesh.position);
+                    if (dist <= 1.0) {
+                        roomRef.child('players/' + pId + '/damageFrom').set({
+                            attacker: playerId,
+                            damage: 25,
+                            time: Date.now()
+                        });
+                    }
+                }
+            });
+        }
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && !isPaused && !isChatFocused) attackWithWeapon();
+        });
+        document.getElementById('btn-attack-touch').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            attackWithWeapon();
+        });
+
+        function die() {
+            if (isDead) return;
+            isDead = true;
+            playerHP = 0;
+            document.getElementById('hp-val').innerText = playerHP;
+            modelKeys.forEach(k => { if (playerModels[k]) playerModels[k].visible = false; });
+            document.getElementById('death-screen').style.display = 'flex';
+
+            let timeLeft = 5;
+            document.getElementById('respawn-timer').innerText = timeLeft;
+            const timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('respawn-timer').innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    respawn();
+                }
+            }, 1000);
+        }
+
+        function respawn() {
+            isDead = false;
+            playerHP = 100;
+            document.getElementById('hp-val').innerText = playerHP;
+            document.getElementById('death-screen').style.display = 'none';
+            player.position.set(0, 4, 0);
+            velocityY = 0;
+            setPlayerActiveModel(hasWeaponEquipped ? 'weapon' : 'main');
+            if (playerRef) {
+                playerRef.update({ hp: 100, x: 0, y: 4, z: 0, damageFrom: null });
+            }
+        }
+
+        function leaveServer() {
+            if (playerRef) playerRef.remove();
+            if (!isGuest) db.ref('users/' + playerNickname + '/currentRoom').set(null);
+            if (peer) { peer.destroy(); peer = null; }
+            if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+
+            Object.keys(otherPlayers).forEach(pId => {
+                scene.remove(otherPlayers[pId]);
+                delete otherPlayers[pId];
+            });
+
+            currentRoomId = null;
+            roomRef = null;
+            document.getElementById('ui').style.display = 'none';
+            document.getElementById('top-buttons').style.display = 'none';
+            document.getElementById('chat-container').style.display = 'none';
+            document.getElementById('touch-controls').style.display = 'none';
+            document.getElementById('lobby').style.display = 'flex';
+        }
+
+        document.getElementById('btn-leave-server').addEventListener('click', leaveServer);
+
+        function joinRoom(roomId, mapName, modeName) {
+            currentRoomId = roomId;
+            currentMode = modeName;
+            roomRef = db.ref('rooms/' + currentRoomId);
+            playerRef = roomRef.child('players/' + playerId);
+
+            if (!isGuest) {
+                db.ref('users/' + playerNickname + '/currentRoom').set(roomId);
+            }
+
+            roomRef.once('value', (snapshot) => {
+                let rData = snapshot.val();
+                let mapToLoad = (rData && rData.map) ? rData.map : mapName;
+                if (!snapshot.exists()) {
+                    roomRef.child('map').set(mapName);
+                    roomRef.child('mode').set(modeName);
+                    roomRef.child('owner').set(playerNickname);
+                }
+
+                document.getElementById('lobby').style.display = 'none';
+                document.getElementById('ui').style.display = 'block';
+                document.getElementById('top-buttons').style.display = 'flex';
+                document.getElementById('room-display').innerText = currentRoomId;
+                document.getElementById('mode-display').innerText = currentMode;
+
+                if (currentMode === 'construction') {
+                    document.getElementById('btn-spawn-part').style.display = 'block';
+                } else if (currentMode === 'pvp') {
+                    document.getElementById('btn-toggle-weapon').style.display = 'block';
+                    document.getElementById('hp-display').style.display = 'block';
+                    if (isMobile) document.getElementById('btn-attack-touch').style.display = 'flex';
+                }
+
+                if (isMobile) {
+                    document.getElementById('touch-controls').style.display = 'block';
+                    document.getElementById('btn-view-touch').style.display = 'flex';
+                }
+
+                loadMap(mapToLoad);
+
+                playerRef.set({ name: playerNickname, x: 0, y: 4, z: 0, rotY: 0, hp: 100, anim: 'main', peerId: playerId });
+                playerRef.onDisconnect().remove();
+
+                roomRef.child('players').on('child_added', (snap) => {
+                    const pId = snap.key;
+                    if (pId !== playerId && !otherPlayers[pId]) {
+                        const otherContainer = createOtherPlayerContainer();
+                        scene.add(otherContainer);
+                        otherPlayers[pId] = otherContainer;
+                        if (localStream) connectToPeer(pId);
+                    }
+                });
+
+                roomRef.child('players').on('child_changed', (snap) => {
+                    const pId = snap.key;
+                    const data = snap.val();
+                    if (pId !== playerId) {
+                        const otherContainer = otherPlayers[pId];
+                        if (otherContainer) {
+                            otherContainer.position.set(data.x, data.y, data.z);
+                            otherContainer.rotation.y = data.rotY;
+                            const isAlive = (data.hp > 0);
+                            otherContainer.visible = isAlive;
+                            if (isAlive && data.anim) setOtherPlayerAnim(otherContainer, data.anim);
+                            otherContainer.userData.nickname = data.name;
+                        }
+                    }
+                    if (pId === playerId && data.damageFrom && !isDead) {
+                        playerHP -= data.damageFrom.damage;
+                        document.getElementById('hp-val').innerText = Math.max(0, playerHP);
+                        if (playerHP <= 0) die();
+                    }
+                });
+
+                roomRef.child('players').on('child_removed', (snap) => {
+                    const pId = snap.key;
+                    if (otherPlayers[pId]) {
+                        scene.remove(otherPlayers[pId]);
+                        delete otherPlayers[pId];
+                    }
+                    if (calls[pId]) { calls[pId].close(); delete calls[pId]; }
+                });
+
+                roomRef.child('parts').on('child_added', (snap) => {
+                    const pData = snap.val();
+                    spawnPartInWorld(snap.key, pData.x, pData.y, pData.z);
+                });
+
+                setupChat();
+                initVoiceChat();
+                animate();
+            });
+        }
+
+        document.getElementById('btn-create').addEventListener('click', () => {
+            const roomId = document.getElementById('room-id').value.trim() || 'room_' + Math.floor(Math.random() * 1000);
+            joinRoom(roomId, document.getElementById('map-select').value, document.getElementById('mode-select').value);
+        });
+
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        let isChatFocused = false;
+
+        function setupChat() {
+            const chatRef = roomRef.child('chat');
+            chatRef.limitToLast(20).on('child_added', (snap) => {
+                const msg = snap.val();
+                const div = document.createElement('div');
+                let color = "#28a745";
+                if (msg.name === "[SYSTEM] Artem pro prot") color = "#ffc107";
+                div.innerHTML = `<b style="color:${color};">${msg.name}:</b> ${msg.text}`;
+                chatMessages.appendChild(div);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            });
+
+            chatRef.push({ name: "[SYSTEM] Artem pro prot", text: `Вітаємо у кімнаті! Дбайте про порядок.` });
+
+            function sendMessage() {
+                let text = chatInput.value.trim();
+                if (text) {
+                    text = censorText(text);
+                    chatRef.push({ name: playerNickname, text: text });
+                    chatInput.value = '';
+                }
+                chatInput.blur();
+            }
+
+            document.getElementById('chat-send').addEventListener('click', sendMessage);
+            chatInput.addEventListener('focus', () => { isChatFocused = true; });
+            chatInput.addEventListener('blur', () => { isChatFocused = false; });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Enter') {
+                    if (document.activeElement === chatInput) sendMessage();
+                    else if (chatContainer.style.display === 'flex') chatInput.focus();
+                }
+            });
+        }
+
+        let peer = null, localStream = null, voiceMode = "all";
+        const calls = {};
+
+        function initVoiceChat() {
+            peer = new Peer(playerId);
+            peer.on('call', (call) => {
+                call.answer(localStream);
+                call.on('stream', (remoteStream) => { 
+                    checkVoicePermissionAndApply(call.peer, remoteStream); 
+                });
+            });
+        }
+
+        function connectToPeer(targetPeerId) {
+            if (!peer || !localStream || calls[targetPeerId]) return;
+            const call = peer.call(targetPeerId, localStream);
+            if (call) {
+                call.on('stream', (remoteStream) => { 
+                    checkVoicePermissionAndApply(targetPeerId, remoteStream); 
+                });
+                calls[targetPeerId] = call;
+            }
+        }
+
+        function checkVoicePermissionAndApply(peerId, stream) {
+            let targetName = "";
+            Object.keys(otherPlayers).forEach(pKey => {
+                if (otherPlayers[pKey]) targetName = otherPlayers[pKey].userData?.nickname;
+            });
+
+            if (voiceMode === "friends" && !friendsList.includes(targetName)) {
+                return;
+            }
+            addAudioTrack(peerId, stream);
+        }
+
+        function addAudioTrack(peerId, stream) {
+            let audioEl = document.getElementById('audio_' + peerId);
+            if (!audioEl) {
+                audioEl = document.createElement('audio');
+                audioEl.id = 'audio_' + peerId;
+                audioEl.autoplay = true;
+                document.getElementById('audio-container').appendChild(audioEl);
+            }
+            audioEl.srcObject = stream;
+        }
+
+        const btnVoice = document.getElementById('btn-voice');
+        async function toggleVoiceMode() {
+            if (!localStream) {
+                try {
+                    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    Object.keys(otherPlayers).forEach(pId => connectToPeer(pId));
+                } catch (err) { alert("Не вдалося отримати мікрофон!"); return; }
+            }
+
+            if (voiceMode === "all") {
+                voiceMode = "friends";
+                btnVoice.innerText = "🎤 Войс: ДРУЗІ";
+                btnVoice.classList.add('active');
+            } else {
+                voiceMode = "all";
+                btnVoice.innerText = "🎤 Войс: ВСІ";
+                btnVoice.classList.remove('active');
+            }
+        }
+        btnVoice.addEventListener('click', toggleVoiceMode);
+
+        let cameraAngleX = 0, cameraAngleY = 0.3;
+        let touchMoveX = 0, touchMoveZ = 0;
+        const keys = {};
+
+        window.addEventListener('keydown', e => {
+            if (isChatFocused || isDead) return;
+            keys[e.code] = true;
+            if (e.code === 'Space' && isGrounded && !isPaused) { velocityY = jumpStrength; isGrounded = false; }
+            if (e.code === 'KeyV') toggleViewMode();
+            if (e.code === 'KeyZ') toggleVoiceMode();
+            if (e.code === 'Escape') toggleSettings();
+        });
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        let isRightMouseDown = false;
+        window.addEventListener('mouseup', (e) => { if (e.button === 2) isRightMouseDown = false; });
+        window.addEventListener('mousedown', (e) => { if (e.button === 2) isRightMouseDown = true; });
+        window.addEventListener('contextmenu', e => e.preventDefault());
+
+        window.addEventListener('mousemove', e => {
+            if (isPaused || isChatFocused || isDead) return;
+            if (cameraControlMode === "hold") {
+                if (!isRightMouseDown) return;
+                cameraAngleX -= e.movementX * 0.003 * mouseSens;
+                cameraAngleY += e.movementY * 0.003 * mouseSens;
+                cameraAngleY = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, cameraAngleY));
+            }
+        });
+
+        const joystickZone = document.getElementById('joystick-zone');
+        const joystickStick = document.getElementById('joystick-stick');
+        const touchLookZone = document.getElementById('touch-look-zone');
+
+        let joyTouchId = null, lookTouchId = null;
+        let lastLookX = 0, lastLookY = 0;
+
+        joystickZone.addEventListener('touchstart', e => { e.preventDefault(); if (!isDead) joyTouchId = e.changedTouches[0].identifier; });
+        touchLookZone.addEventListener('touchstart', e => {
+            e.preventDefault();
+            if (!isDead) {
+                const touch = e.changedTouches[0];
+                lookTouchId = touch.identifier;
+                lastLookX = touch.clientX;
+                lastLookY = touch.clientY;
+            }
+        });
+
+        window.addEventListener('touchmove', e => {
+            if (isDead) return;
+            for (let touch of e.changedTouches) {
+                if (touch.identifier === joyTouchId) {
+                    const rect = joystickZone.getBoundingClientRect();
+                    let dx = touch.clientX - (rect.left + rect.width / 2);
+                    let dy = touch.clientY - (rect.top + rect.height / 2);
+                    const dist = Math.min(Math.hypot(dx, dy), 45);
+                    const angle = Math.atan2(dy, dx);
+                    joystickStick.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`;
+                    
+                    let joyMultiplier = invertJoystick ? -1 : 1;
+                    touchMoveX = ((Math.cos(angle) * dist) / 45) * joyMultiplier;
+                    touchMoveZ = ((Math.sin(angle) * dist) / 45) * joyMultiplier;
+                } else if (touch.identifier === lookTouchId && !isPaused) {
+                    cameraAngleX -= (touch.clientX - lastLookX) * 0.006 * touchSens;
+                    cameraAngleY += (touch.clientY - lastLookY) * 0.006 * touchSens;
+                    cameraAngleY = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, cameraAngleY));
+                    lastLookX = touch.clientX;
+                    lastLookY = touch.clientY;
+                }
+            }
+        });
+
+        const resetTouch = (e) => {
+            for (let touch of e.changedTouches) {
+                if (touch.identifier === joyTouchId) { joyTouchId = null; touchMoveX = 0; touchMoveZ = 0; joystickStick.style.transform = 'translate(0px, 0px)'; }
+                if (touch.identifier === lookTouchId) lookTouchId = null;
+            }
+        };
+        window.addEventListener('touchend', resetTouch);
+        window.addEventListener('touchcancel', resetTouch);
+
+        document.getElementById('btn-jump-touch').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (isGrounded && !isPaused && !isDead) { velocityY = jumpStrength; isGrounded = false; }
+        });
+
+        const speed = 0.15;
+        function animate() {
+            requestAnimationFrame(animate);
+            let currentAnimKey = 'main';
+
+            if (!isPaused && !isChatFocused && !isDead) {
+                if (cameraControlMode === "arrows") {
+                    const arrowSpeed = 0.03 * mouseSens;
+                    if (keys['ArrowLeft']) cameraAngleX += arrowSpeed;
+                    if (keys['ArrowRight']) cameraAngleX -= arrowSpeed;
+                    if (keys['ArrowUp']) {
+                        cameraAngleY += arrowSpeed;
+                        cameraAngleY = Math.min(Math.PI / 2.2, cameraAngleY);
+                    }
+                    if (keys['ArrowDown']) {
+                        cameraAngleY -= arrowSpeed;
+                        cameraAngleY = Math.max(-Math.PI / 2.2, cameraAngleY);
+                    }
+                }
+
+                let moveX = touchMoveX, moveZ = touchMoveZ;
+                if (keys['KeyW']) moveZ += 1;
+                if (keys['KeyS']) moveZ -= 1;
+                
+                let strafeMultiplier = invertStrafe ? 1 : -1;
+                if (keys['KeyA']) moveX += strafeMultiplier;
+                if (keys['KeyD']) moveX -= strafeMultiplier;
+
+                isMoving = (moveX !== 0 || moveZ !== 0);
+
+                if (isMoving) {
+                    const moveDir = new THREE.Vector3(moveX, 0, moveZ).normalize();
+                    moveDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraAngleX);
+
+                    if (!checkWallCollision(player.position, new THREE.Vector3(moveDir.x, 0, 0))) player.position.x += moveDir.x * speed;
+                    if (!checkWallCollision(player.position, new THREE.Vector3(0, 0, moveDir.z))) player.position.z += moveDir.z * speed;
+
+                    player.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+
+                    const now = Date.now();
+                    if (now - lastWalkToggleTime > 250) {
+                        walkFrame = (walkFrame === 0) ? 1 : 0;
+                        lastWalkToggleTime = now;
+                    }
+                    currentAnimKey = hasWeaponEquipped ? (walkFrame === 0 ? 'walkGun1' : 'walkGun2') : (walkFrame === 0 ? 'walk1' : 'walk2');
+                } else {
+                    currentAnimKey = (hasWeaponEquipped ? 'weapon' : 'main');
+                }
+
+                setPlayerActiveModel(currentAnimKey);
+
+                if (!isGrounded) { velocityY += gravity; player.position.y += velocityY; }
+                checkGround();
+
+                if (playerRef) {
+                    playerRef.update({
+                        x: Number(player.position.x.toFixed(2)),
+                        y: Number(player.position.y.toFixed(2)),
+                        z: Number(player.position.z.toFixed(2)),
+                        rotY: Number(player.rotation.y.toFixed(2)),
+                        hp: playerHP,
+                        anim: currentAnimKey,
+                        name: playerNickname
+                    });
+                }
+            }
+
+            if (!isDead) {
+                if (isFirstPerson) {
+                    camera.position.set(player.position.x, player.position.y + 1.6, player.position.z);
+                    const lookTarget = new THREE.Vector3(
+                        player.position.x + Math.sin(cameraAngleX) * 10,
+                        player.position.y + 1.6 + Math.sin(cameraAngleY) * 10,
+                        player.position.z + Math.cos(cameraAngleX) * 10
+                    );
+                    camera.lookAt(lookTarget);
+                } else {
+                    camera.position.x = player.position.x - 8 * Math.sin(cameraAngleX) * Math.cos(cameraAngleY);
+                    camera.position.y = player.position.y + 8 * Math.sin(cameraAngleY) + 1.2;
+                    camera.position.z = player.position.z - 8 * Math.cos(cameraAngleX) * Math.cos(cameraAngleY);
+                    camera.lookAt(player.position.x, player.position.y + 1.2, player.position.z);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
